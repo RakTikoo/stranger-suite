@@ -34,7 +34,15 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Smoke test - tiny real run
         run: |
-          .\dist\fresh-eyes.exe fixtures\fresh_missing_dep --out smoke-report --expect HELLO_FROM_SAMPLELIB
+          New-Item -ItemType Directory -Force -Path smoke-proj | Out-Null
+          Set-Content -Path smoke-proj\app.py -Value 'print("HELLO_FROM_SMOKE")'
+          Set-Content -Path smoke-proj\README.md -Value @'
+          # Smoke Project
+          ```bash
+          python app.py
+          ```
+          '@
+          .\dist\fresh-eyes.exe smoke-proj --out smoke-report --expect HELLO_FROM_SMOKE
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           if (-not (Test-Path smoke-report\report.md)) { throw "report.md not produced" }
       - uses: actions/upload-artifact@v4
