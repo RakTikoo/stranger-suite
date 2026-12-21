@@ -20,8 +20,10 @@ every place the docs alone were not enough.
 ## Install
 
 ```bash
-pip install git+https://github.com/RakTikoo/stranger-suite
+pip install stranger-suite
 ```
+
+From source: `pip install git+https://github.com/RakTikoo/stranger-suite`
 
 This provides the `fresh-eyes` and `stranger-api` commands (standard
 library only).

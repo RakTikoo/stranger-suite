@@ -19,7 +19,7 @@ runs things safely and keeps an honest diary) plus a replaceable
 scoring runs fully offline; the API exams are bring-your-own-key, and
 free tiers are fine.
 
-**Install in one step:** `pip install git+https://github.com/RakTikoo/stranger-suite`,
+**Install in one step:** `pip install stranger-suite`,
 then run `fresh-eyes <project-folder>`. Full options are under
 [Install](#install).
 
@@ -59,10 +59,12 @@ would likely have given up, found and named automatically.
 **pip / pipx — the `fresh-eyes` and `stranger-api` commands:**
 
 ```bash
-pip install git+https://github.com/RakTikoo/stranger-suite
+pip install stranger-suite
 # or, isolated:
 pipx install git+https://github.com/RakTikoo/stranger-suite
 ```
+
+From source: `pip install git+https://github.com/RakTikoo/stranger-suite`
 
 Or install the wheel straight from this repo's release assets (no package
 registry involved):
