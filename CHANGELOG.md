@@ -1,7 +1,39 @@
 # Changelog
 
-All notable changes to Stranger Suite, newest first. Everything so far
-is the 0.1.0 line (`__version__` in `stranger_suite/__init__.py`).
+All notable changes to Stranger Suite, newest first. Releases before
+v0.2.0 are the 0.1.0 line (`__version__` in `stranger_suite/__init__.py`).
+
+## v0.2.0 — 2026-12-22
+
+- **Fresh-Eyes tests Node/npm projects, not only Python ones.** A root
+  `package.json` is now read the way `requirements.txt` always was: its
+  `scripts` table names the run commands, `main` names the entry file,
+  and its dependency tables say what `npm install` should provide. The
+  final verification and the expected-marker credit now recognise
+  project run commands generally (`node <file>`, `npm start`,
+  `npm run <script>`, script files), not only `.py` invocations. npm is
+  forced offline in the sandbox exactly like pip
+  (`npm_config_offline`, protected against planner override), so
+  registry dependencies cannot be fetched; vendored and `file:`
+  dependencies install fine.
+- **Node stuck points the heuristic planner recovers:** a package
+  vendored in the tree that the README never mentions (retried with
+  `NODE_PATH` — the Python `PYTHONPATH` fix, one-for-one); a dependency
+  declared in `package.json` whose `npm install` step the README omits
+  (install, then retry); an `npm start` the project never defined (its
+  one real script, or its `main` file); and `npm ci` in a project that
+  ships no `package-lock.json` (`npm install` is the step the README
+  means). The report also notes two things without failing on them:
+  dependencies declared with no lockfile beside them, and npm scripts
+  a silent README never mentions.
+- **A malformed `package.json` is bad input, not a crash:** a one-line
+  error and exit 2, never a traceback — asserted at both the core and
+  the CLI.
+- Seven new fixtures (a Node control project plus one planted fault
+  each) and seven new tests: the suite goes from 33 to 40, with no
+  existing test changed. New code lives in
+  `stranger_suite/fresh_eyes/nodeproj.py`; the existing engine, parser
+  and report are shared, not forked.
 
 ## v0.1.2 — 2026-12-22
 
