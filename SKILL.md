@@ -2,7 +2,7 @@
 name: stranger-suite
 description: Test whether your documentation actually works for a stranger. Fresh-Eyes follows a project's README exactly, like a brand-new user, and reports the exact step where a real person would give up (missing dependency, missing file, wrong command). Stranger API gives an agent only your API docs and one job, and reports every place the docs alone were not enough. Use when asked to test a README, check getting-started or setup instructions, onboard-test a project, or verify API documentation is complete. Not for code review, security scanning (use skillscan for AI-agent skills), or performance and load testing — this suite tests instructions and documentation, not the code itself.
 license: MIT
-compatibility: Requires Python 3.12+ and pip. Fresh-Eyes scores fully offline with its built-in planner; an LLM planner is optional and uses your own key (free tiers work) or a local Ollama. Stranger API needs a locally running sandbox API to test against.
+compatibility: Requires Python 3.12+ and pip. Testing a Node/npm project also needs node and npm on the PATH. Fresh-Eyes scores fully offline with its built-in planner; an LLM planner is optional and uses your own key (free tiers work) or a local Ollama. Stranger API needs a locally running sandbox API to test against.
 ---
 
 # Stranger Suite
@@ -74,6 +74,11 @@ Without `--expect`, "success" means only that the run command exited 0
 - The default planner is a rule-based stand-in: it recovers common
   problems (missing deps, files, env vars) but is weaker than the
   optional LLM planner.
+- Fresh-Eyes also tests Node/npm projects: a root `package.json` is
+  read for its scripts, entry file and dependencies, and npm runs
+  offline in the sandbox, so registry dependencies cannot be fetched
+  (vendored and `file:` dependencies work). A malformed `package.json`
+  is bad input — exit 2 with a one-line error.
 - Stranger API refuses non-localhost base URLs on purpose: never
   practise on a production API.
 - `--docs` may name a folder; all its .md files are merged, so a mixed

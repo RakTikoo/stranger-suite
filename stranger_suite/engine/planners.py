@@ -85,6 +85,7 @@ class HeuristicPlanner(Planner):
 
     def __init__(self):
         self._tried = set()
+        self._node_pending_retry = None
 
     def _once(self, key):
         if key in self._tried:
@@ -117,6 +118,96 @@ class HeuristicPlanner(Planner):
                         note=f"module '{mod}' missing; install from requirements.txt",
                     )
             return Action("stop", note=f"cannot resolve missing module {mod}")
+
+        # --- node: retry the README command after an npm install -------
+        # (suggested by the missing-module rule below; the install's own
+        # success output carries no error for the other rules to read)
+        if (self._node_pending_retry is not None
+                and cmd == self._node_pending_retry
+                and context.get("last_exit") == 0):
+            self._node_pending_retry = None
+            return Action("retry",
+                          note="dependencies installed; retrying the README command")
+
+        # --- node: missing module ---------------------------------------
+        m = re.search(r"Cannot find module '([^']+)'", err)
+        if m and context.get("mode") == "fresh":
+            mod = m.group(1)
+            if not mod.startswith((".", "/")):
+                pkg = None
+                raw_pkg = (context.get("file_contents") or {}).get("package.json")
+                if raw_pkg:
+                    try:
+                        pkg = json.loads(raw_pkg)
+                    except ValueError:
+                        pkg = None
+                declared = set()
+                if isinstance(pkg, dict):
+                    for key in ("dependencies", "devDependencies"):
+                        deps = pkg.get(key)
+                        if isinstance(deps, dict):
+                            declared.update(str(k) for k in deps)
+                if mod in declared and self._once(f"nodeinstall:{mod}"):
+                    self._node_pending_retry = cmd
+                    return Action(
+                        "run", command="npm install",
+                        note=f"README never says to install dependencies; '{mod}' is declared in package.json, so run npm install first",
+                    )
+                # vendored package somewhere in the tree? (the NODE_PATH
+                # fix is the Python PYTHONPATH fix, one-for-one)
+                if self._once(f"nodemod:{mod}"):
+                    for f in files:
+                        if f.endswith(f"/{mod}/package.json") or f.endswith(f"/{mod}/index.js"):
+                            parent = f.rsplit(f"/{mod}", 1)[0] or "."
+                            if "node_modules" not in parent:
+                                return Action(
+                                    "run", command=cmd, env={"NODE_PATH": parent},
+                                    note=f"module '{mod}' found vendored under {parent}; retry with NODE_PATH",
+                                )
+                return Action("stop", note=f"cannot resolve missing module {mod}")
+
+        # --- node: npm script the README names does not exist -----------
+        m = re.search(r"Missing script:?\s*\"?([\w:.-]+)\"?", err) or \
+            re.search(r"missing script:\s*([\w:.-]+)", err)
+        if m and context.get("mode") == "fresh":
+            want = m.group(1)
+            pkg = None
+            raw_pkg = (context.get("file_contents") or {}).get("package.json")
+            if raw_pkg:
+                try:
+                    pkg = json.loads(raw_pkg)
+                except ValueError:
+                    pkg = None
+            scripts = {}
+            main = None
+            if isinstance(pkg, dict):
+                if isinstance(pkg.get("scripts"), dict):
+                    scripts = pkg["scripts"]
+                if isinstance(pkg.get("main"), str) and pkg["main"]:
+                    main = pkg["main"]
+            if self._once(f"script:{want}"):
+                if len(scripts) == 1:
+                    only = next(iter(scripts))
+                    return Action(
+                        "run", command=f"npm run {only}",
+                        note=f"package.json has no '{want}' script; the only script it defines is '{only}'",
+                    )
+                if main:
+                    return Action(
+                        "run", command=f"node {main}",
+                        note=f"package.json has no '{want}' script; running its main entry {main} directly",
+                    )
+            return Action("stop", note=f"no '{want}' script in package.json and no single alternative")
+
+        # --- node: npm ci without a lockfile ------------------------------
+        if "npm ci" in cmd and "package-lock.json" in err \
+                and context.get("mode") == "fresh":
+            if "package-lock.json" not in files and self._once("npmci"):
+                return Action(
+                    "run", command=cmd.replace("npm ci", "npm install", 1),
+                    note="the project ships no package-lock.json, so npm ci cannot work; npm install is the step the README means",
+                )
+            return Action("stop", note="npm ci failed and there is no lockfile-free alternative")
 
         # --- missing environment variable -------------------------------
         m = re.search(r"Missing (?:environment variable|env var)[:\s']+([A-Z][A-Z0-9_]*)", err)

@@ -1,0 +1,9 @@
+{
+  "name": "fresh-node-missing-script",
+  "version": "1.0.0",
+  "private": true,
+  "main": "app.js",
+  "scripts": {
+    "serve": "node app.js"
+  }
+}

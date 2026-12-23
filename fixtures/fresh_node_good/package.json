@@ -1,0 +1,10 @@
+{
+  "name": "fresh-node-good",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A tiny demo that prints a greeting.",
+  "main": "app.js",
+  "scripts": {
+    "start": "node app.js"
+  }
+}

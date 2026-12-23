@@ -70,7 +70,7 @@ Or install the wheel straight from this repo's release assets (no package
 registry involved):
 
 ```sh
-pip install https://github.com/RakTikoo/stranger-suite/releases/download/v0.1.1/stranger_suite-0.1.1-py3-none-any.whl
+pip install https://github.com/RakTikoo/stranger-suite/releases/download/v0.2.0/stranger_suite-0.2.0-py3-none-any.whl
 ```
 
 With uv:
@@ -79,8 +79,7 @@ With uv:
 uv tool install git+https://github.com/RakTikoo/stranger-suite
 ```
 
-Not on PyPI — the git URL is the package source. Stdlib only, so
-nothing else gets installed with it.
+Stdlib only, so nothing else gets installed with it.
 
 **Clone — run as modules from the repo root:**
 
@@ -130,6 +129,22 @@ It also writes a corrected README draft. Add `--resurrect` for old
 projects: the report then emphasises rot (Python-2 syntax, dead package
 pins, and friends).
 
+**Node/npm projects work too.** If the project has a `package.json`,
+Fresh-Eyes reads it the way it reads `requirements.txt`: the `scripts`
+table names the run commands, `main` names the entry file, and the
+dependency tables say what `npm install` should provide. README commands
+like `npm install`, `npm start` and `node app.js` run literally, and npm
+is forced offline in the sandbox just like pip — registry dependencies
+cannot be fetched, so vendored and `file:` dependencies are the ones
+that can install. The common Node stuck points are recovered the same
+way as the Python ones: a vendored package the README never mentions
+(retried with `NODE_PATH`), a dependency declared in `package.json` but
+never installed (the missing `npm install` step), an `npm start` the
+project never defined (its one real script, or its `main` file), and
+`npm ci` in a project that ships no `package-lock.json`. A
+`package.json` that is not valid JSON is bad input: a one-line error,
+exit 2, never a traceback.
+
 ## Stranger API — "If an agent can't use your API from the docs alone, it's broken"
 
 Give the agent **only** your API docs, a local/sandbox base URL, and one
@@ -172,7 +187,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: RakTikoo/stranger-suite@v0.1.1
+      - uses: RakTikoo/stranger-suite@v0.2.0
         with:
           project: .
           expect: "text a successful run must print"
@@ -319,9 +334,9 @@ fixtures/                   the exam corpus (good / broken / old / malicious, mo
 tests/                      offline suites: python3 tests/run_tests.py  (or pytest)
 ```
 
-MIT licensed. This is a spike: Python projects and localhost APIs only,
-no GUI apps, no network installs (the sandbox forces pip offline; local /
-vendored packages only).
+MIT licensed. This is a spike: Python and Node/npm projects and
+localhost APIs only, no GUI apps, no network installs (the sandbox
+forces pip and npm offline; local / vendored packages only).
 
 ## What the sandbox is — and is not
 

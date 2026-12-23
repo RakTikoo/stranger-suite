@@ -4,6 +4,11 @@ Copy the project into a sandbox, run each README command literally, and
 when one fails, ask the planner for the next action. Success is decided
 OBJECTIVELY at the end: the project's run command is executed once more
 and must exit 0 (and print the expected marker, if one was given).
+
+Python and Node/npm projects are both supported: the run command is the
+last README command that runs a project file or an npm script, and a
+root package.json is read for its scripts and dependencies (see
+nodeproj.py).
 """
 
 from __future__ import annotations
@@ -20,6 +25,9 @@ from ..engine.sandbox import SandboxRunner
 from ..engine.report import write_report
 from ..engine.checkers import check_exit_and_marker
 from .parser import parse_readme_commands
+from .nodeproj import (load_package_json, package_scripts,
+                       package_dependencies, is_install_command,
+                       is_project_run_command, _SCRIPT_EXTS)
 
 _IGNORE = {".git", "__pycache__", ".venv", "node_modules"}
 
@@ -37,6 +45,8 @@ def _list_files(root):
 def _read_small_files(root, files, limit=4000):
     contents = {}
     for f in files:
+        if f == "package-lock.json":
+            continue  # huge and machine-generated; only its presence matters
         if f.endswith((".py", ".txt", ".md", ".toml", ".cfg", ".json")):
             try:
                 with open(os.path.join(root, f), encoding="utf-8", errors="replace") as fh:
@@ -88,12 +98,19 @@ def run_fresh_eyes(project_dir, out_dir, planner, expect_marker=None,
     commands = parse_readme_commands(readme_text)
     files = _list_files(workdir)
     contents = _read_small_files(workdir, files)
+    # Node/npm awareness: a root package.json makes this a Node project.
+    # A malformed one is bad input — ValueError, which the CLI reports as
+    # a one-line exit-2 error, never a traceback.
+    pkg = load_package_json(workdir)
+    scripts = package_scripts(pkg)
+    node_deps = package_dependencies(pkg)
 
     stuck_points = []
     env_state = {}
     time_to_first = None
-    py_cmds = [c.command for c in commands if ".py" in c.command]
-    run_command = py_cmds[-1] if py_cmds else (commands[-1].command if commands else "")
+    proj_cmds = [c.command for c in commands
+                 if is_project_run_command(c.command, scripts)]
+    run_command = proj_cmds[-1] if proj_cmds else (commands[-1].command if commands else "")
     planner_actions_used = 0
 
     def context_for(cmd, result):
@@ -151,11 +168,18 @@ def run_fresh_eyes(project_dir, out_dir, planner, expect_marker=None,
         if action.type == "run":
             if action.command == original_cmd:
                 return True
+            # correcting an install step with another install step is the
+            # same step, fixed (npm ci -> npm install when there is no
+            # lockfile); it plausibly runs the project's setup
+            if is_install_command(original_cmd) and is_install_command(action.command):
+                return True
             files_now = _list_files(workdir)
-            return any(tok.endswith(".py") and tok in files_now
-                       or (tok.endswith(".py") and os.path.basename(tok) in
-                           [os.path.basename(f) for f in files_now])
-                       for tok in action.command.replace("'", " ").replace('"', " ").split())
+            if any(tok.endswith((".py",) + _SCRIPT_EXTS) and
+                   (tok in files_now or os.path.basename(tok) in
+                    [os.path.basename(f) for f in files_now])
+                   for tok in action.command.replace("'", " ").replace('"', " ").split()):
+                return True
+            return is_project_run_command(action.command, scripts)
         return False
 
     last_result = None
@@ -212,7 +236,8 @@ def run_fresh_eyes(project_dir, out_dir, planner, expect_marker=None,
                 last_result = new_result
                 if check_exit_and_marker(new_result, None) and is_substantive(action, rc.command):
                     stuck["resolved"] = True
-                    if action.type == "run" and action.command and ".py" in action.command:
+                    if action.type == "run" and action.command and \
+                            is_project_run_command(action.command, scripts):
                         run_command = action.command
                         env_state.update(action.env or {})
                     if action.type == "run" and action.command != rc.command:
@@ -242,7 +267,7 @@ def run_fresh_eyes(project_dir, out_dir, planner, expect_marker=None,
         if 0 < verify_passes < 3:
             notes_pre.append(f"Flaky: the verification run succeeded {verify_passes} of 3 times — "
                              "this project does not run reliably.")
-    if expect_marker and verified and not py_cmds:
+    if expect_marker and verified and not proj_cmds:
         verified = False
         notes_pre.append("The README never runs a project file, so the expected "
                          "marker cannot be credited to the project itself.")
@@ -266,6 +291,15 @@ def run_fresh_eyes(project_dir, out_dir, planner, expect_marker=None,
     if not commands:
         notes.append("The README contains no runnable command block at all — "
                      "there was nothing for a stranger to follow.")
+    if pkg is not None and scripts and not commands:
+        listing = ", ".join(f"{k}: `{v}`" for k, v in sorted(scripts.items()))
+        notes.append(f"package.json defines npm scripts ({listing}) but the "
+                     "README never mentions them — a stranger would have to "
+                     "dig into package.json to find how to run this.")
+    if pkg is not None and node_deps and "package-lock.json" not in files:
+        notes.append("package.json declares dependencies but there is no "
+                     "package-lock.json — installs are not pinned to exact "
+                     "versions, so a stranger may get different ones.")
     if resurrect:
         notes.extend(_rot_notes(workdir, files, contents))
         notes.append("Resurrect mode: emphasis is on age/rot — what in this "

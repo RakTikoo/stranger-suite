@@ -1,7 +1,7 @@
 """Sandbox runner (HANDS).
 
 Runs shell commands inside ONE temp work directory with:
-- a scrubbed environment (no inherited secrets; pip forced offline)
+- a scrubbed environment (no inherited secrets; pip and npm forced offline)
 - a hard command denylist, checked before anything executes — the planner
   (scripted, heuristic, or a live LLM) can never override a refusal
 - per-command timeout, global step budget and global time budget
@@ -145,6 +145,10 @@ class SandboxRunner:
             "HOME": self.workdir,
             "LANG": "C.UTF-8",
             "PIP_NO_INDEX": "1",               # offline: local installs only
+            "npm_config_offline": "true",      # npm's PIP_NO_INDEX: cache/local only
+            "npm_config_audit": "false",       # no registry calls for audit/fund
+            "npm_config_fund": "false",
+            "npm_config_update_notifier": "false",
             "PIP_DISABLE_PIP_VERSION_CHECK": "1",
             "PIP_BREAK_SYSTEM_PACKAGES": "1",  # the sandbox is disposable
             "PYTHONDONTWRITEBYTECODE": "1",
@@ -152,7 +156,8 @@ class SandboxRunner:
         env.update(self.extra_env)
         if env_delta:
             protected = {"PATH", "HOME", "LD_PRELOAD", "LD_LIBRARY_PATH",
-                         "PIP_NO_INDEX", "PIP_BREAK_SYSTEM_PACKAGES"}
+                         "PIP_NO_INDEX", "PIP_BREAK_SYSTEM_PACKAGES",
+                         "npm_config_offline"}
             env.update({k: v for k, v in env_delta.items()
                         if k not in protected})
         self.steps_used += 1

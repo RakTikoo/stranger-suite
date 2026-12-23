@@ -1,0 +1,1 @@
+exports.greeting = "HELLO_FROM_NODE_SAMPLELIB";

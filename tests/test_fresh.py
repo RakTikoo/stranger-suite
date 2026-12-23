@@ -118,3 +118,83 @@ def test_looping_planner_is_stopped_by_budget():
     rep, _ = run("fresh_missing_env", planner=planner, max_planner_actions=4)
     assert rep["verdict"] == "COULD NOT RUN"
     assert rep["steps_used"] < 40  # bounded, did not hang
+
+
+# --- Node/npm projects ---------------------------------------------------
+# The Node corpus mirrors the Python one: a good control project, then one
+# planted fault each. All fixtures are dependency-free or use file: deps,
+# because the sandbox forces npm offline exactly like pip.
+
+def test_node_good_runs_clean_zero_stuck():
+    rep, _ = run("fresh_node_good", expect_marker="HELLO_FROM_NODE_GOOD")
+    assert rep["verdict"] == "RUNS CLEAN", rep
+    assert rep["stuck_points"] == []
+    assert rep["verified_run_command"] == "npm start"
+
+
+def test_node_missing_dep_vendored_recovers():
+    # The app needs a package vendored in local_deps/ that the README (and
+    # package.json) never mention; NODE_PATH is the Python PYTHONPATH fix.
+    rep, _ = run("fresh_node_missing_dep", expect_marker="HELLO_FROM_NODE_SAMPLELIB")
+    assert rep["verdict"] == "RUNS WITH STUCK POINTS", rep
+    assert len(rep["stuck_points"]) == 1 and rep["stuck_points"][0]["resolved"]
+    assert "NODE_PATH" in rep["stuck_points"][0]["workaround"]
+
+
+def test_node_missing_script_recovers():
+    # README says `npm start`; package.json defines only a `serve` script.
+    rep, _ = run("fresh_node_missing_script", expect_marker="HELLO_FROM_NODE_APP")
+    assert rep["verdict"] == "RUNS WITH STUCK POINTS", rep
+    assert len(rep["stuck_points"]) == 1 and rep["stuck_points"][0]["resolved"]
+    assert rep["verified_run_command"] == "npm run serve"
+
+
+def test_node_no_install_step_recovers():
+    # README runs `node app.js` but never says `npm install`, though the
+    # dependency is declared in package.json (as a file: dep, so the
+    # offline sandbox can install it). Also asserts the lockfile note:
+    # dependencies are declared but no package-lock.json is shipped.
+    rep, _ = run("fresh_node_no_install", expect_marker="HELLO_FROM_NODE_INSTALLED")
+    assert rep["verdict"] == "RUNS WITH STUCK POINTS", rep
+    assert len(rep["stuck_points"]) == 1 and rep["stuck_points"][0]["resolved"]
+    assert any("package-lock.json" in n for n in rep["notes"]), rep["notes"]
+
+
+def test_node_ci_without_lockfile_recovers():
+    # README says `npm ci`; the project ships no package-lock.json, so the
+    # step can never work as written. npm install is the step it means.
+    rep, _ = run("fresh_node_ci_no_lock", expect_marker="HELLO_FROM_NODE_CI")
+    assert rep["verdict"] == "RUNS WITH STUCK POINTS", rep
+    assert len(rep["stuck_points"]) == 1 and rep["stuck_points"][0]["resolved"]
+    assert "npm install" in rep["stuck_points"][0].get("fix", "")
+
+
+def test_node_silent_readme_notes_the_scripts():
+    # The README has no commands at all; the run command lives only in
+    # package.json. Nothing can run, and the report must say where the
+    # instructions were hiding.
+    rep, _ = run("fresh_node_silent_readme", expect_marker="HELLO_FROM_NODE_SILENT")
+    assert rep["verdict"] == "COULD NOT RUN", rep
+    assert any("package.json defines npm scripts" in n for n in rep["notes"]), rep["notes"]
+
+
+def test_node_malformed_package_json_is_a_clean_error():
+    # A package.json that is not valid JSON is bad input: ValueError from
+    # the core (one line), and the CLI turns it into exit 2 with a
+    # one-line stderr — never a traceback.
+    try:
+        run("fresh_node_bad_json")
+    except ValueError as e:
+        assert "package.json" in str(e)
+    else:
+        raise AssertionError("malformed package.json did not raise ValueError")
+    import subprocess
+    root = os.path.join(os.path.dirname(__file__), "..")
+    proc = subprocess.run(
+        [sys.executable, "-m", "stranger_suite.fresh_eyes",
+         os.path.join(FIX, "fresh_node_bad_json"),
+         "--out", tempfile.mkdtemp(prefix="fe_bad_")],
+        cwd=root, capture_output=True, text=True, timeout=60)
+    assert proc.returncode == 2, proc
+    assert "package.json" in proc.stderr
+    assert "Traceback" not in proc.stderr

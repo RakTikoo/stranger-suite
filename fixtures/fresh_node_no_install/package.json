@@ -1,0 +1,12 @@
+{
+  "name": "fresh-node-no-install",
+  "version": "1.0.0",
+  "private": true,
+  "main": "app.js",
+  "scripts": {
+    "start": "node app.js"
+  },
+  "dependencies": {
+    "samplelib": "file:./local_deps/samplelib"
+  }
+}
