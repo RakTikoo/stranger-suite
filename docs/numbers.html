@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Measured results — stranger-suite by RakTikoo</title>
+<meta name="description" content="stranger-suite's own numbers, taken from the repository README on 2026-12-22: the three-brain scoreboard, the live Groq exam results, and the captured fixture run; version 0.2.0.">
+<style>
+  body { font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; line-height: 1.55; color: #1a1a1a; max-width: 44rem; margin: 2rem auto; padding: 0 1rem; }
+  h1 { font-size: 1.7rem; line-height: 1.25; }
+  h2 { font-size: 1.2rem; margin-top: 2rem; }
+  code { background: #f0f0f0; padding: 0.1em 0.3em; border-radius: 3px; font-size: 0.92em; }
+  pre { background: #f6f6f6; padding: 0.8rem 1rem; border-radius: 6px; overflow-x: auto; }
+  pre code { background: none; padding: 0; }
+  table { border-collapse: collapse; margin: 1rem 0; }
+  th, td { border: 1px solid #ccc; padding: 0.35rem 0.7rem; text-align: left; }
+  footer { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid #ddd; font-size: 0.9rem; color: #555; }
+  a { color: #0b5cad; }
+</style>
+</head>
+<body>
+
+<h1>Measured results</h1>
+
+<p>These are stranger-suite's own numbers, taken from the
+<a href="https://github.com/RakTikoo/stranger-suite">repository</a>
+README on 2026-12-22. The version the README's release and Action
+links point to is 0.2.0.</p>
+
+<h2>The three-brain scoreboard</h2>
+
+<p>Same fixture exams, objective verdicts, per the README:</p>
+
+<table>
+  <tr><th>Planner</th><th>Result</th><th>Notes</th></tr>
+  <tr><td>Phase A — a strong LLM agent as the planner</td><td>4/4 exams passed</td><td>5 planner actions total.</td></tr>
+  <tr><td>Phase B — a small local model (Ollama qwen2.5-coder:1.5b)</td><td>1/4</td><td>Valid JSON every time, wrong strategies; the engine stayed honest throughout. Conclusion in the README: ~8B is the realistic local floor.</td></tr>
+  <tr><td>Phase C — Groq free tier (qwen/qwen3.8-27b, Nov 2026)</td><td>4/4 on the Phase A/B exam set at the 2-of-3 bar</td><td>5 planner actions on clean passes, no malformed-JSON replies and no false success claims.</td></tr>
+</table>
+
+<h2>The live LLM exam</h2>
+
+<table>
+  <tr><th>Measure</th><th>Result</th></tr>
+  <tr><td>Fresh-Eyes, live against Groq free tier</td><td>Passed 4 of 5 fixtures at the 2-of-3 bar</td></tr>
+  <tr><td>Stranger API on honest docs</td><td>Completed the job 3/3</td></tr>
+  <tr><td>Stranger API on lying docs</td><td>Completed the job 2/3, finding both planted lies in every trial</td></tr>
+  <tr><td>Stranger API as originally shipped, before the context fixes</td><td>0/6 on the API exam</td></tr>
+</table>
+
+<p>Per the README, the partial is stated exactly as observed: the
+resurrect fixture runs and its Python-2 fix lands, but the LLM
+reports the dead package pin instead of removing it — the rule-based
+stand-in planner resolves that step every time. The live exam also
+caught real bugs the offline tests could not, all since fixed, with
+the offline suite still green.</p>
+
+<h2>The captured fixture run</h2>
+
+<p>The README's captured Fresh-Eyes run (offline heuristic planner,
+no API key, captured 2026-11-11) against
+<code>fixtures/fresh_missing_dep</code> returned the verdict
+“RUNS WITH STUCK POINTS” with exactly 1 stuck point: README line 8,
+<code>python3 app.py</code>, failing with
+<code>ModuleNotFoundError: No module named 'samplelib'</code>, fixed
+by retrying with the vendored <code>local_deps</code> on
+<code>PYTHONPATH</code>.</p>
+
+<h2>What is not measured</h2>
+
+<ul>
+  <li><strong>The README gives no single total test count on this page's source.</strong> Its testing section describes the offline suites and exam corpus rather than one headline count, so no test total is claimed here.</li>
+  <li><strong>The exam corpus is the project's own.</strong> Scoring is objective — did the thing actually run, and were the planted bugs, and only those, found — but the fixtures are the project's own good, broken, old and malicious projects and its mock API with honest or lying docs.</li>
+  <li><strong>Free-tier limits change.</strong> The preset limits in the README were checked Nov 2026 and can change; they are not repeated here as current facts.</li>
+</ul>
+
+<footer>
+  <p><a href="https://github.com/RakTikoo/stranger-suite">stranger-suite by RakTikoo</a> — free and open source (MIT)</p>
+</footer>
+
+</body>
+</html>

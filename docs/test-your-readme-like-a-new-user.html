@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How to test your README like a new user — stranger-suite by RakTikoo</title>
+<meta name="description" content="How to test whether a README works for a stranger with stranger-suite by RakTikoo: install it, run Fresh-Eyes on a project folder with an expected marker, read the stuck points, and check API docs with Stranger API. Worked example with real output.">
+<style>
+  body { font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; line-height: 1.55; color: #1a1a1a; max-width: 44rem; margin: 2rem auto; padding: 0 1rem; }
+  h1 { font-size: 1.7rem; line-height: 1.25; }
+  h2 { font-size: 1.2rem; margin-top: 2rem; }
+  code { background: #f0f0f0; padding: 0.1em 0.3em; border-radius: 3px; font-size: 0.92em; }
+  pre { background: #f6f6f6; padding: 0.8rem 1rem; border-radius: 6px; overflow-x: auto; }
+  pre code { background: none; padding: 0; }
+  table { border-collapse: collapse; margin: 1rem 0; }
+  th, td { border: 1px solid #ccc; padding: 0.35rem 0.7rem; text-align: left; }
+  footer { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid #ddd; font-size: 0.9rem; color: #555; }
+  a { color: #0b5cad; }
+</style>
+</head>
+<body>
+
+<h1>How to test your README like a new user</h1>
+
+<p>The README problem is not whether the author can run the project —
+it is whether someone who has never seen it can, following the README
+exactly. This page is the procedure with
+<a href="https://github.com/RakTikoo/stranger-suite">stranger-suite by
+RakTikoo</a> as the worked example: install it once, point Fresh-Eyes
+at a project folder, and read back the exact steps where a real new
+user would have given up.</p>
+
+<h2>1. Install stranger-suite</h2>
+
+<pre><code>pip install stranger-suite</code></pre>
+
+<p>(Stdlib only, so nothing else gets installed with it. From a
+clone, run the tools as modules from the repo root instead — same
+arguments either way.)</p>
+
+<h2>2. Run Fresh-Eyes on a project</h2>
+
+<pre><code>fresh-eyes &lt;project-folder&gt; --out report/ [--expect MARKER] [--resurrect]
+python3 -m stranger_suite.fresh_eyes &lt;project-folder&gt; --out report/ [--expect MARKER] [--resurrect]</code></pre>
+
+<p><code>--expect MARKER</code> is strongly recommended: it is the
+text a successful run must print, and without it “success” means only
+“the run command exited 0”. Exit codes: 0 = the project runs (cleanly
+or with stuck points), 1 = it could not run / the API job did not
+complete, 2 = bad input (missing folder, bad URL, unknown preset) with
+a one-line error, never a traceback.</p>
+
+<p>Fresh-Eyes copies the project into a clean sandbox, runs every
+README command literally, and each time it gets stuck it asks the
+planner for the next sensible step. The verdict is one of RUNS CLEAN,
+RUNS WITH STUCK POINTS, or COULD NOT RUN, and it also writes a
+corrected README draft.</p>
+
+<h2>3. A real captured run</h2>
+
+<p>The fixture project <code>fixtures/fresh_missing_dep</code> ships
+a README that says only <code>python3 app.py</code> — but the app
+needs a helper library vendored in <code>local_deps/</code>, a step
+the README never mentions. Here is an actual Fresh-Eyes run against
+it (offline heuristic planner, no API key), captured 2026-11-11:</p>
+
+<pre><code>$ python3 -m stranger_suite.fresh_eyes fixtures/fresh_missing_dep --out report/ --expect HELLO_FROM_SAMPLELIB
+{
+  "verdict": "RUNS WITH STUCK POINTS",
+  "stuck_points": 1,
+  "report": "report/report.md"
+}</code></pre>
+
+<p>From the report it wrote:</p>
+
+<blockquote>
+<p>### 1. README line 8: <code>python3 app.py</code></p>
+<ul>
+  <li>What went wrong: ModuleNotFoundError: No module named 'samplelib'</li>
+  <li>What the agent tried: module 'samplelib' found vendored under local_deps; retry with PYTHONPATH</li>
+  <li>Fixed: yes</li>
+</ul>
+</blockquote>
+
+<p>That stuck point is the product: it is the exact place a real new
+user would likely have given up, found and named automatically.</p>
+
+<h2>4. Check API docs with Stranger API</h2>
+
+<p>Give the agent only your API docs, a local/sandbox base URL, and
+one job (the demo job: create a customer → charge them → refund
+them):</p>
+
+<pre><code># first start the demo API (or your own sandbox API) on a local port:
+python3 fixtures/api/mock_api.py 8765
+python3 -m stranger_suite.stranger_api --docs docs.md --base-url http://127.0.0.1:8765 --out report/</code></pre>
+
+<p>With the pip install, the second command is <code>stranger-api
+--docs docs.md --base-url http://127.0.0.1:8765 --out report/</code>.
+<code>--docs</code> accepts a single Markdown file, or a folder (all
+its .md files are merged). The agent writes a client strictly from
+the docs, runs it, reads the API's own error messages, and retries.
+The job counts as complete only when the API's own state proves it
+happened. The report lists every place the docs alone were not
+enough, plus a corrected client example that actually ran. This
+spike's CLI refuses non-localhost base URLs on purpose: never
+practise on a production API.</p>
+
+<h2>5. Gate pull requests on it</h2>
+
+<p>Fresh-Eyes also runs as a GitHub Action — a README gate for CI,
+using the free offline heuristic planner (no API key). The check
+fails when the project could not run at all; set
+<code>fail-on-stuck-points: "true"</code> to also fail when it runs
+but a stranger would have got stuck on the way.</p>
+
+<pre><code>name: Fresh-Eyes
+on: [pull_request]
+jobs:
+  fresh-eyes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: RakTikoo/stranger-suite@v0.2.0
+        with:
+          project: .
+          expect: "text a successful run must print"
+          # fail-on-stuck-points: "true"</code></pre>
+
+<h2>Honest limits</h2>
+
+<p>This is a spike: Python and Node/npm projects and localhost APIs
+only, no GUI apps, no network installs (the sandbox forces pip and
+npm offline; local / vendored packages only). The sandbox is defense
+in depth, not an OS-level jail — do not point these tools at code you
+would not run inside a disposable VM. The full limits list is on the
+<a href="index.html">index page</a> and in the
+<a href="https://github.com/RakTikoo/stranger-suite">repository</a>;
+the exam numbers behind this page are on the
+<a href="numbers.html">measured results</a> page.</p>
+
+<footer>
+  <p><a href="https://github.com/RakTikoo/stranger-suite">stranger-suite by RakTikoo</a> — free and open source (MIT)</p>
+</footer>
+
+</body>
+</html>

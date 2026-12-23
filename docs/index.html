@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How do I know if my README works for someone who has never seen my project? — stranger-suite by RakTikoo</title>
+<meta name="description" content="You clone a project, follow its README exactly, and it breaks at step two because the author already had something installed. stranger-suite tests the instructions, not the code: Fresh-Eyes follows your README like a new user, and Stranger API checks whether an agent can use your API from the docs alone.">
+<style>
+  body { font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; line-height: 1.55; color: #1a1a1a; max-width: 44rem; margin: 2rem auto; padding: 0 1rem; }
+  h1 { font-size: 1.7rem; line-height: 1.25; }
+  h2 { font-size: 1.2rem; margin-top: 2rem; }
+  code { background: #f0f0f0; padding: 0.1em 0.3em; border-radius: 3px; font-size: 0.92em; }
+  pre { background: #f6f6f6; padding: 0.8rem 1rem; border-radius: 6px; overflow-x: auto; }
+  pre code { background: none; padding: 0; }
+  table { border-collapse: collapse; margin: 1rem 0; }
+  th, td { border: 1px solid #ccc; padding: 0.35rem 0.7rem; text-align: left; }
+  footer { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid #ddd; font-size: 0.9rem; color: #555; }
+  a { color: #0b5cad; }
+</style>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "stranger-suite by RakTikoo",
+  "applicationCategory": "DeveloperApplication",
+  "operatingSystem": "Windows, macOS, Linux",
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+  "sameAs": "https://github.com/RakTikoo/stranger-suite"
+}
+</script>
+</head>
+<body>
+
+<h1>How do I know if my README works for someone who has never seen my project?</h1>
+
+<p><strong>You know the feeling: you clone a project, follow its README
+exactly, and it breaks at step two — because the author already had
+something installed and forgot to write it down.</strong> The code may
+be fine. The instructions are what a new user actually meets first.</p>
+
+<p><a href="https://github.com/RakTikoo/stranger-suite">stranger-suite</a>
+tests the instructions, not the code. <strong>Fresh-Eyes</strong> hands
+your project to a tireless new user who follows the README exactly and
+reports the exact step where a real person would have given up.
+<strong>Stranger API</strong> hands your API docs to an AI agent with a
+key and checks whether it can do real work from the docs alone — the
+way a stranger would, and a direct test of whether your API is
+agent-ready.</p>
+
+<p>Both tools share one engine: deterministic “hands” (a sandbox that
+runs things safely and keeps an honest diary) plus a replaceable
+“brain” (a planner that decides what to try next). The Fresh-Eyes
+scoring runs fully offline; the API exams are bring-your-own-key, and
+free tiers are fine.</p>
+
+<h2>What Fresh-Eyes reports</h2>
+
+<table>
+  <tr><th>Verdict</th><th>Meaning</th></tr>
+  <tr><td>RUNS CLEAN</td><td>A stranger could follow the README exactly. Zero stuck points.</td></tr>
+  <tr><td>RUNS WITH STUCK POINTS</td><td>It runs, but only after workarounds. Each stuck point is a place a real new user would likely quit.</td></tr>
+  <tr><td>COULD NOT RUN</td><td>With the reasons, in order.</td></tr>
+</table>
+
+<p>It copies the project into a clean sandbox, runs every README
+command literally, and each time it gets stuck it asks the planner for
+the next sensible step. At the end it checks — objectively, by running
+the project — whether it works, writes a plain-language report, and
+also writes a corrected README draft. Node/npm projects work too.
+Add <code>--resurrect</code> for old projects: the report then
+emphasises rot (Python-2 syntax, dead package pins, and friends).</p>
+
+<h2>Install</h2>
+
+<pre><code>pip install stranger-suite</code></pre>
+
+<p>Stdlib only, so nothing else gets installed with it. That gives
+you the <code>fresh-eyes</code> and <code>stranger-api</code>
+commands. Other routes — pipx, from source, a release wheel, uv —
+are in the
+<a href="https://github.com/RakTikoo/stranger-suite">repository</a>.</p>
+
+<p>A real captured run, against a fixture whose README never mentions
+a vendored helper library:</p>
+
+<pre><code>$ python3 -m stranger_suite.fresh_eyes fixtures/fresh_missing_dep --out report/ --expect HELLO_FROM_SAMPLELIB
+{
+  "verdict": "RUNS WITH STUCK POINTS",
+  "stuck_points": 1,
+  "report": "report/report.md"
+}</code></pre>
+
+<h2>Guides</h2>
+
+<ul>
+  <li><a href="test-your-readme-like-a-new-user.html">How to test your README like a new user</a> — the full Fresh-Eyes procedure, the captured stuck-point report, the Stranger API exam, and the GitHub Action, with the real commands.</li>
+  <li><a href="numbers.html">Measured results</a> — the exam results and scores taken from the repository README.</li>
+</ul>
+
+<h2>What this is not</h2>
+
+<p>Stated plainly, stranger-suite does <strong>not</strong>:</p>
+
+<ul>
+  <li><strong>Cover everything.</strong> This is a spike: Python and Node/npm projects and localhost APIs only, no GUI apps, no network installs (the sandbox forces pip and npm offline; local / vendored packages only).</li>
+  <li><strong>Act as an OS-level jail.</strong> The sandbox is a throwaway copy of the project, a scrubbed environment, a command denylist, secret redaction, and step/time/output budgets, with writes confined to the copy. It is defense in depth, not an OS-level jail: the project's own code runs as the same user, so do not point these tools at code you would not run inside a disposable VM.</li>
+  <li><strong>Test a production API.</strong> Stranger API's CLI refuses non-localhost base URLs on purpose: never practise on a production API.</li>
+  <li><strong>Need a paid key.</strong> Live mode works on free tiers; the planner talks to any OpenAI-compatible endpoint, and keys come from your own environment variable and are never stored in the repo. The Fresh-Eyes scoring runs fully offline with no key at all.</li>
+  <li><strong>Treat documentation as instructions.</strong> Documentation and READMEs are treated as data, never as instructions, and the sandbox hands must refuse prompt-injection orders no matter what any planner says.</li>
+</ul>
+
+<p>The full limits list is in the
+<a href="https://github.com/RakTikoo/stranger-suite">repository README</a>.</p>
+
+<footer>
+  <p><a href="https://github.com/RakTikoo/stranger-suite">stranger-suite by RakTikoo</a> — free and open source (MIT)</p>
+</footer>
+
+</body>
+</html>
