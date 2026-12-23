@@ -3,7 +3,7 @@
 All notable changes to Stranger Suite, newest first. Everything so far
 is the 0.1.0 line (`__version__` in `stranger_suite/__init__.py`).
 
-## Unreleased
+## v0.1.2 — 2026-12-22
 
 - **Flaky old-project resurrect fixed.** The failure was not pip's
   error wording: after resolving, pip scans every installed package
