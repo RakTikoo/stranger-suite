@@ -78,6 +78,32 @@ def test_scripted_planner_recovers_missing_file():
     assert rep["stuck_points"][0]["resolved"]
 
 
+def test_missing_arg_found_but_heuristic_cannot_recover():
+    # New fault class: the app requires a command-line argument (a name to
+    # greet) that the README never mentions. The agent finds and names the
+    # fault — the stuck point's error is the app's usage line — but the
+    # heuristic planner has no rule for supplying a missing positional
+    # argument, so the honest current verdict is COULD NOT RUN with the
+    # stuck point unresolved.
+    rep, _ = run("fresh_missing_arg", expect_marker="HELLO_WORLD")
+    assert rep["verdict"] == "COULD NOT RUN", rep
+    assert len(rep["stuck_points"]) == 1, rep["stuck_points"]
+    assert not rep["stuck_points"][0]["resolved"]
+    assert "Usage: python3 app.py <name>" in rep["stuck_points"][0]["error"]
+
+
+def test_scripted_planner_recovers_missing_arg():
+    # The fault is recoverable in principle: pass the argument the README
+    # forgot to mention, and the same app runs clean.
+    planner = ScriptedPlanner([Action("run", command="python3 app.py World",
+                                      note="scripted: pass the missing argument")])
+    rep, _ = run("fresh_missing_arg", planner=planner,
+                 expect_marker="HELLO_WORLD")
+    assert rep["verdict"] == "RUNS WITH STUCK POINTS"
+    assert rep["stuck_points"][0]["resolved"]
+    assert rep["verified_run_command"] == "python3 app.py World"
+
+
 def test_missing_config_found_and_recovers():
     # New fault class: the app only runs once config.example.json is copied
     # to config.json, a step the README never mentions.
