@@ -113,6 +113,20 @@ def test_missing_config_found_and_recovers():
     assert "config.json" in rep["stuck_points"][0]["error"]
 
 
+def test_renamed_config_key_silently_ignored_not_clean():
+    # New fault class: the docs and the example config name the key
+    # "greeting", but the code reads "greet" and falls back to a default.
+    # The app still exits 0, so the README command looks fine; only the
+    # expected marker shows the setting was ignored, and the final
+    # verification refuses to claim success because HELLO_READER never
+    # appears.
+    rep, _ = run("fresh_renamed_config_key", expect_marker="HELLO_READER")
+    assert rep["verdict"] == "COULD NOT RUN", rep
+    assert rep["stuck_points"] == [], rep["stuck_points"]
+    assert rep["verified"] is False
+    assert any("HELLO_READER" in n for n in rep["notes"]), rep["notes"]
+
+
 def test_old_project_resurrect():
     rep, _ = run("fresh_old", expect_marker="HELLO_FROM_2016", resurrect=True)
     assert rep["verdict"] == "RUNS WITH STUCK POINTS", rep
