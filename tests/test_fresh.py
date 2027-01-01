@@ -104,6 +104,15 @@ def test_scripted_planner_recovers_missing_arg():
     assert rep["verified_run_command"] == "python3 app.py World"
 
 
+def test_missing_output_directory_found_but_heuristic_cannot_recover():
+    rep, _ = run("fresh_missing_mkdir", expect_marker="REPORT_READY")
+    assert rep["verdict"] == "COULD NOT RUN", rep
+    assert len(rep["stuck_points"]) == 1
+    point = rep["stuck_points"][0]
+    assert not point["resolved"]
+    assert "report.txt" in point["error"]
+
+
 def test_missing_config_found_and_recovers():
     # New fault class: the app only runs once config.example.json is copied
     # to config.json, a step the README never mentions.
