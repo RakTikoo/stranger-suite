@@ -54,6 +54,8 @@ From the report it wrote:
 That stuck point is the product: it is the exact place a real new user
 would likely have given up, found and named automatically.
 
+**Web page:** https://raktikoo.github.io/tools/stranger-suite/
+
 ## Install
 
 **pip / pipx — the `fresh-eyes` and `stranger-api` commands:**
